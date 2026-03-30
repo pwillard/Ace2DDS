@@ -11,19 +11,27 @@ This is a work-in-progress, and the tools are not yet fully tested or fully feat
 ## Requirements
 
 Windows Operating System
-Windows Direct X SDK file `texconv.exe`   
+Windows Powershell 7.5 or newer.  https://github.com/PowerShell/PowerShell/releases/download/v7.6.0/PowerShell-7.6.0-win-x64.msi
+ImageMagick  https://imagemagick.org/archive/binaries/ImageMagick-7.1.2-18-Q16-HDRI-x64-dll.exe
+Python 3
+After Python, install the PIL Package - `pip install Pillow`
+
 
 See Documentation for installation and usage instructions.
 
 ## Background
 
-The code is written in Python and uses the `PIL` (Python Imaging Library) and `directx` libraries to convert `.ACE` files to `.PNG` and `.DDS` files.
+The code is written in Python and uses the `PIL` (Python Imaging Library) and `directx` libraries to convert `.ACE` files to `.PNG` .
 
 The `ace2png.exe` tool is a command-line tool that extracts all `.ACE` files from a directory and converts them to `.PNG` format. It preserves alpha transparency and supports both compressed and structured `.ACE` files (DXT1/DXT3/DXT5).
 
-The `tex2ddS.exe` tool is a command-line tool that converts `.PNG`, `.BMP`, `.TGA` files to `.DDS` format using Microsoft's `texconv.exe` utility. It calls `texconv.exe` internally to create DDS files, hopefully with mipmaps.
+The `png2dds.ps1` tool is a command line tool that converts all of the PNG files in the path to an equivalent DDS file, located in a DDS folder.
 
-The programs were converted to Windows executables using the `pyinstaller` utility. This allows them to be run on any Windows system without the need for Python or any other dependencies.
+This set of scripts no longer uses the Microsoft DirectX `TEXCONV.EXE` tool as it was found to not create the DDS files reliably under these conditions.
+
+The Python programs were converted to Windows executables using the `pyinstaller` utility. This allows them to be run on any Windows system without the need for Python or any other dependencies.
+
+All of the files should be placed somewhere on your system executyble path, like a folder you call C:\PROGRAMS, for example.  An environment variable link should be created to make that path active, if it is not already.
 
 
 Pete Willard, Nov. 2025
