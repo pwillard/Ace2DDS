@@ -1,0 +1,15 @@
+# Local sample textures
+SAMPLES/
+
+# PowerShell compatibility wrappers / local scripts
+*.ps1
+
+# Generated release package
+DIST/
+Ace2DDS.zip
+Ace2DDS.zip.sha256
+
+# Build/test transients
+build/
+__pycache__/
+*.pyc

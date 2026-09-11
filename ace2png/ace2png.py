@@ -54,6 +54,8 @@ import zlib
 from io import BytesIO
 from pathlib import Path
 import argparse
+import os
+import tempfile
 
 try:
     from PIL import Image
@@ -431,13 +433,54 @@ def _parse_structured(r, width: int, height: int, channels, image_count: int):
 
 # ---------- Batch / CLI helpers ----------
 
+def _next_backup_path(path: Path) -> Path:
+    backup = path.with_name(path.name + ".bak")
+    if not backup.exists():
+        return backup
+    i = 1
+    while True:
+        candidate = path.with_name(f"{path.name}.bak.{i}")
+        if not candidate.exists():
+            return candidate
+        i += 1
+
+
+def _write_bytes_atomically(dst: Path, data: bytes) -> Path | None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp_name = None
+    backup = None
+    try:
+        with tempfile.NamedTemporaryFile("wb", delete=False, dir=dst.parent, prefix=dst.name + ".", suffix=".tmp") as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+
+        if dst.exists():
+            backup = _next_backup_path(dst)
+            os.replace(dst, backup)
+        os.replace(tmp_name, dst)
+        return backup
+    except Exception:
+        if tmp_name:
+            try:
+                Path(tmp_name).unlink(missing_ok=True)
+            except Exception:
+                pass
+        if backup and backup.exists() and not dst.exists():
+            os.replace(backup, dst)
+        raise
+
+
 def convert_one(src: Path, dst: Path) -> bool:
     try:
         w, h, rgba = load_ace_rgba(str(src))
-        dst.parent.mkdir(parents=True, exist_ok=True)
         img = Image.frombytes("RGBA", (w, h), rgba)
-        img.save(dst)
-        print(f"{src} -> {dst} ({w}x{h})")
+        png_data = BytesIO()
+        img.save(png_data, format="PNG")
+        backup = _write_bytes_atomically(dst, png_data.getvalue())
+        backup_msg = f" backup={backup}" if backup else ""
+        print(f"{src} -> {dst} ({w}x{h}){backup_msg}")
         return True
     except NotImplementedError as e:
         print(f"[SKIP] {src}: {e}")
@@ -469,7 +512,7 @@ def run_batch_mode(argv: list[str]) -> None:
     parser.add_argument(
         "-o", "--out",
         default=None,
-        help="Optional output folder for PNGs. If omitted, PNGs are written next to each ACE.",
+        help="Optional output file for one ACE, or output folder for directory/batch conversion.",
     )
     args = parser.parse_args(argv[1:])
 
@@ -481,14 +524,14 @@ def run_batch_mode(argv: list[str]) -> None:
             print(f"Not an .ace file: {source}")
             sys.exit(1)
         if out_root:
-            dst = out_root / (source.stem + ".png")
+            dst = out_root if out_root.suffix.lower() == ".png" else out_root / (source.stem + ".png")
         else:
             dst = source.with_suffix(".png")
         ok = convert_one(source, dst)
         sys.exit(0 if ok else 1)
 
     if source.is_dir():
-        aces = sorted(source.rglob("*.ace"))
+        aces = sorted(p for p in source.rglob("*") if p.is_file() and p.suffix.lower() == ".ace")
         if not aces:
             print("[INFO] No .ace files found.")
             sys.exit(0)

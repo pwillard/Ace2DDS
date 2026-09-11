@@ -1,0 +1,252 @@
+= ACE to PNG to DDS Conversion Tools
+Pete Willard
+:revnumber: 1.3
+:revdate: September 2026
+:doctype: book
+:icons: font
+:toc: left
+:sectnums:
+:toclevels: 3
+:source-highlighter: rouge
+:pdf-theme: guide-theme.yml
+:pdf-page-size: Letter
+:pdf-page-layout: portrait
+:pdf-fontsdir: ./fonts
+:title-page-background-image: image:cover.png[fit]
+:license: MIT
+:imagesdir: ./images
+:description: A simple user guide for converting MSTS/Open Rails ACE textures to PNG and DDS.
+:keywords: MSTS, Open Rails, ACE, PNG, DDS, ImageMagick, texture conversion
+
+== Introduction
+
+Legacy Microsoft Train Simulator and Open Rails routes use `.ACE` texture files.
+These tools provide a simple two-step workflow:
+
+. Convert `.ACE` files to editable `.PNG` files.
+. Convert the edited `.PNG` files to `.DDS` files for Open Rails.
+
+Most users should use the EXE files from the release `DIST` folder.
+You do not need Python unless you want to run or change the source scripts.
+
+== What Is Included
+
+[cols="1,2,3"]
+|===
+| File | Purpose | Notes
+
+| `ace2png.exe`
+| Converts `.ACE` files to `.PNG`
+| Self-contained. No Python or ImageMagick is required.
+
+| `png2dds.exe`
+| Converts `.PNG` files to `.DDS`
+| Does not require Python, but ImageMagick must be installed because it performs the DDS compression.
+
+| `README.md`
+| Quick instructions
+| Included in the `DIST` folder and in `Ace2DDS.zip`.
+
+| `Documentation\ace2dds.pdf`
+| This user guide
+| Included with the release package.
+|===
+
+[NOTE]
+The old `PNG2DDS.ps1` PowerShell script is no longer the main tool. PNG to DDS conversion is now handled by `png2dds.exe` / `png2dds.py`.
+
+== Requirements
+
+=== If You Are Using the EXE Files
+
+You need:
+
+. Windows
+. ImageMagick
+
+You do not need Python.
+
+`ace2png.exe` can run by itself.
+`png2dds.exe` needs ImageMagick to create the final DDS files.
+
+=== Install ImageMagick
+
+. Download the Windows installer from:
++
+https://imagemagick.org/script/download.php#windows
+
+. Run the installer.
+
+. When the installer shows extra options, turn on this option:
++
+`Add application directory to your system path`
+
+. Finish the install.
+
+. Close and reopen your Command Prompt or terminal window.
+
+. Check that ImageMagick is installed:
++
+[source,cmd]
+----
+magick -version
+----
+
+If Windows says `magick` is not recognized, reinstall ImageMagick and make sure the PATH option is selected.
+
+== Basic Workflow
+
+The examples below assume the tools are in `C:\Tools`.
+You can also place the EXE files directly in the folder where you are working.
+
+[IMPORTANT]
+If a folder name contains spaces, put quotes around the path.
+For example: `"C:\Open Rails\My Route\Textures"`
+
+=== Step 1: Convert ACE Files to PNG
+
+Convert one ACE file:
+
+[source,cmd]
+----
+C:\Tools\ace2png.exe texture.ace
+----
+
+Convert all ACE files in a folder:
+
+[source,cmd]
+----
+C:\Tools\ace2png.exe ace_folder -o png_folder
+----
+
+Convert ACE files from a route texture folder:
+
+[source,cmd]
+----
+C:\Tools\ace2png.exe "C:\ORTSWORLD\My Route\Textures" -o "C:\Work\MyRoute_PNG"
+----
+
+=== Step 2: Edit PNG Files
+
+Open the PNG files in your preferred image editor.
+Common choices include:
+
+* GIMP
+* Paint.NET
+* Affinity Photo
+* Photoshop
+
+When saving, make sure transparency is preserved if the original texture used transparency.
+A checkerboard background usually means the image has transparent areas.
+
+=== Step 3: Convert PNG Files to DDS
+
+Convert one PNG file:
+
+[source,cmd]
+----
+C:\Tools\png2dds.exe texture.png
+----
+
+This creates a `dds` folder and places `texture.dds` inside it.
+
+Convert all PNG files in one folder:
+
+[source,cmd]
+----
+C:\Tools\png2dds.exe png_folder --destination dds_folder
+----
+
+Convert all PNG files in a folder and its subfolders:
+
+[source,cmd]
+----
+C:\Tools\png2dds.exe png_folder --destination dds_folder --recursive
+----
+
+== What the DDS Converter Does
+
+`png2dds.exe` uses ImageMagick to create DDS files.
+It chooses the DDS compression automatically:
+
+* Images without transparency use DXT1.
+* Images with transparency use DXT5.
+
+When converting folders recursively, subfolders are preserved in the destination folder.
+This prevents files with the same name in different folders from overwriting each other.
+
+== Backups
+
+The tools avoid blindly overwriting existing output files.
+
+If an output file already exists, the old file is renamed with `.bak` added to the name.
+If a backup already exists, the next backup is named `.bak.1`, then `.bak.2`, and so on.
+
+Examples:
+
+[source,plaintext]
+----
+texture.png
+texture.png.bak
+texture.png.bak.1
+----
+
+== Troubleshooting
+
+[cols="1,2,2"]
+|===
+| Problem | Likely Cause | What To Do
+
+| `magick` is not recognized
+| ImageMagick is not installed or is not in PATH
+| Reinstall ImageMagick and select the PATH option. Then open a new terminal window.
+
+| No files converted
+| The wrong folder was selected, or the folder does not contain the expected file type
+| Check that the source folder contains `.ACE` or `.PNG` files.
+
+| DDS output is missing
+| ImageMagick reported an error or the destination folder cannot be written
+| Read the console output and try converting one known-good PNG first.
+
+| Transparency is missing
+| The PNG was saved without alpha transparency
+| Reopen the PNG in your image editor and save it with transparency preserved.
+
+| Files are going to the wrong folder
+| The destination option was not set as intended
+| Use `--destination dds_folder` with `png2dds.exe`, or `-o png_folder` with `ace2png.exe`.
+|===
+
+== For Developers
+
+To run the Python source scripts directly, install Python 3 and Pillow:
+
+[source,cmd]
+----
+pip install Pillow
+----
+
+`png2dds.py` also needs ImageMagick installed.
+
+To build both EXE files, regenerate this PDF, stage the `DIST` folder, and create `Ace2DDS.zip`:
+
+[source,cmd]
+----
+python build_release.py
+----
+
+The release ZIP is created from the `DIST` folder.
+
+== Credits
+
+ImageMagick is a separate third-party dependency and remains subject to its own license terms.
+
+Referenced Open Rails ACE format documentation © Open Rails Project contributors.
+
+This guide was created using AsciiDoc and Asciidoctor PDF.
+
+[small]
+--
+Copyright © 2026 Pete Willard.
+--

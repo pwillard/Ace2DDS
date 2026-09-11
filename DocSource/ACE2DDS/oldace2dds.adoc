@@ -1,0 +1,240 @@
+= Documention
+Pete Willard
+:revnumber: 1.0
+:revdate: {docdate}
+:doctype: book
+:icons: font
+:toc: left
+:sectnums:
+:toclevels: 3
+:source-highlighter: rouge
+:pdf-theme: guide-theme.yml
+:pdf-page-size: Letter
+:pdf-page-layout: portrait
+:pdf-fontsdir: ./fonts
+:title-page-background-image: image:cover.png[fit]
+:license: CC BY-SA 4.0
+:imagesdir: ./images
+:description: A practical guide to converting MSTS/Open Rails ACE textures into editable PNG and DDS assets.
+:keywords: MSTS, Open Rails, ACE, DDS, DirectXTex, texture conversion
+
+== Introduction
+
+Legacy Microsoft Train Simulator (MSTS) and Open Rails routes use the proprietary
+`.ACE` texture format. This guide provides a practical, two-stage workflow for converting
+those files into modern `.DDS` textures compatible OpenRails.
+
+The process allows for optional editing in `.PNG` format between conversion stages, ensuring
+maximum flexibility and quality preservation.
+
+[NOTE]
+DDS files, or DirectDraw Surface files, are an industry standard format used for storing graphical textures and environment maps, which can be either compressed or uncompressed. They are commonly used in video games and graphics applications due to their efficient storage and support for various texture types.
+
+
+
+
+== Toolchain Overview
+
+It is assumed that the the user will extract the executable files related to these tools to a common directory, such as `C:\Programs`.  Examples will use this directory as the program folder and assume it is in the system PATH.
+
+[cols="1,2,2"]
+|===
+| Tool | Function | Notes
+
+| `ace2png.exe`
+| Converts `.ACE` to `.PNG`
+| Preserves alpha and supports both compressed and structured ACE files (DXT1/DXT3/DXT5).
+
+| `PNG2DDS.PS1`
+| Converts `.PNG` to `.DDS`
+| Chooses appropriate compression type based on source, uses Powershell instead of Python 
+
+
+| `tex2dds.exe`
+| Converts `.PNG`, `.BMP`, `.TGA` to `.DDS`
+| Calls Microsoft's `texconv.exe` internally to create DDS files. Removed from this toolset
+
+| `texconv.exe`
+| Texture conversion utility from DirectX
+| Required dependency. Provides reliable DXT compression and mipmap generation. It is included in Microsoft's DirectX SDK.  Removed from this Toolset
+|===
+
+_Developed with coding assistance and re-assurance from AI._
+
+===  What is the PATH?
+
+The PATH is a list of folders that Windows checks when you type a command in a terminal (like python or git).
+If the program's folder isn't in PATH, Windows won't find it unless you type the full path.
+
+==== Steps to Add a Folder to PATH
+
+In the Windows search bar type: "advanced system settings" and locate the "Environment Variables" button.
+
+Click on "Environment Variables" and then select "Path" under "User variables for your [username]".
+
+1. Click "New" and enter the path to the folder you want to add.
+2. Click "OK" and then "OK" again to close the dialog.
+3. Open a new command prompt or PowerShell window to verify the change. 
+
+
+
+== Conversion Workflow
+
+ace2png.py is a python script that converts `.ACE` files to `.PNG` format.  It preserves alpha transparency and supports both compressed and structured ACE files (DXT1/DXT3/DXT5).  For ease of use, the program is supplied as a standalone executable `ace2png.exe` that can be run from the command line.
+
+
+=== Step 1: Extract ACE Files to PNG
+
+To extract all `.ACE` textures from a route or rolling stock directory:
+
+[source,cmd]
+----
+"C:\Tools\ace2png.exe" "C:\ORTSWORLD\My Route\Textures"
+----
+
+[NOTE]
+The quotes are not really necessary, but they help prevent Windows from interpreting the spaces in the path.
+
+* Each `.ACE` file is decoded to `.PNG`, preserving alpha transparency.
+* Subdirectories are processed recursively (hopefully).
+* Spaces in file or folder names are handled automatically.
+
+[TIP]  
+If you wish to store converted files elsewhere, use the output option `-o`:
+
+[source,cmd]
+----
+"C:\Tools\ace2png.exe" "C:\ORTSWORLD\My Route\Textures" -o "C:\Work\MyRoute_PNG"
+----
+
+=== Step 2: Edit PNGs
+
+Open the resulting `.PNG` files in your preferred bitmap editor:
+
+* *Affinity*, *GIMP*, *Paint.Net*, or *Photoshop* all work.
+* You need to make sure to maintain transparency when saving the files (Most formats do not save transparency, `PNG` does.).
+* Optionally re-color, adjust brightness, or repair edges before conversion to the final `.DDS` format.
+
+If your image viewer displays a checkerboard background in your editing software, this indicates the
+presence of an alpha channel-transparency is working correctly.
+
+=== Step 3: Convert PNG/BMP/TGA to DDS
+
+`tex2dds.py` is a Python script that calls Microsoft's `texconv.exe` internally to create DDS files.  It is included in Microsoft's DirectX SDK and also in this tool collection.  For ease of use, the program is supplied as a standalone executable `tex2dds.exe` that can be run from the command line.  This program will convert all `.PNG` files in a directory (and subdirectories) to `.DDS` format when using the batch mode methods.
+
+
+Once PNG file editing or processing is complete, convert to `.DDS` using the `texture to DDS` tool, for example:
+
+[source,cmd]
+----
+"C:\Tools\tex2dds.exe" "C:\Work\MyRoute_PNG"  -o "C:\ORTSWORLD\My Route\Textures_DDS"  --texconv "C:\Tools\texconv.exe"
+----
+
+[NOTE]
+If the `texconv.exe` is in your PATH, you can omit the `--texconv` option.
+
+* Default output format: DXT3
+* Mipmaps are generated automatically (hopefully).
+* Alpha transparency is preserved.
+
+== Automation Options
+
+The `ace2png.exe` and `tex2dds.exe` tools can be automated using _CMD_ batch files or `Powershell` scripts but I've tried to avoid that as much as possible by allowing the programs to process multiple files and directories.  Here are some examples:
+
+=== Extract_ACE_to_PNG
+
+MSTS / Open Rails ACE -> PNG converter - No external dependencies.
+
+*Modes*  
+
+
+1) Single-file mode for feeding tools like `tex2dds` or when you want to edit with a program like _Affinity_ or _GIMP_:
+
+    ace2png.py input.ace output.png
+
+2) Batch Mode:
+
+* Convert all .ace under folder (recursively), PNGs next to each .ace:  
+
+    ace2png.py path/to/folder
+
+
+* Convert all .ace under folder to a different output folder (maintaining subfolder structure):  
+
+    ace2png.py path/to/folder -o path/to/output
+
+
+=== Convert_PNG_to_DDS
+
+
+* Default output format, single file mode DDS conversion:  
+
+    tex2dds input.png
+
+* Batch mode, convert all PNGs in folder to DDS:  
+
+    tex2dds path/to/folder
+
+* Batch mode, convert all PNGs in folder to DDS, output to a different folder:  
+
+    tex2dds path/to/folder -o path/to/output
+
+
+[TIP]
+The DDS converter is not just for PNG files, but also supports BMP, TGA.
+
+_If texconv.exe is in your PATH, you can omit the `--texconv` option. Example: Use  `--texconv "C:\Tools\texconv.exe` if the program needs to know how to find the executable.  Best advice is to just place the file in directory that is in your PATH_
+
+
+== Troubleshooting
+
+[cols="1,1,1"]
+|===
+| Symptom | Cause | Solution
+
+| Checkerboard background
+| Normal display of transparency
+| Transparency successfully preserved; no issue.
+
+| “Unsupported surface format 0xXX”
+| ACE file uses an uncommon layout
+| Report file for format extension or sorry, use other tools.
+
+| DDS appears lighter or washed out
+| sRGB mismatch between source and output
+| Use BC2_UNORM_SRGB compression in texconv (adjust in `tex2dds.py`).
+
+| No alpha visible after DDS conversion
+| PNG saved as 24-bit RGB
+| Re-export as 32-bit RGBA before conversion.
+|===
+
+== Example Output Log
+
+[source,plaintext]
+----
+> ace2png.exe "C:\Trains\My Route\Textures\Flat Car.ace"
+Flat Car.ace -> Flat Car.png (1024x1024)
+
+> tex2dds.exe "C:\Trains\My Route\Textures" --texconv "C:\Tools\texconv.exe"
+[INFO]  Converted 87/87 textures to DDS
+----
+
+
+
+
+== Licensing and Credits
+
+This guide and accompanying Python utilities are licensed under the
+*MIT License*.
+
+DirectX `texconv.exe` © Microsoft Corporation.  
+
+Referenced Open Rails ACE format documentation © Open Rails Project contributors.
+
+This guide was created using the AsciiDoctor format and the AsciiDoctor PDF converter.
+
+[small]
+--
+Copyright © 2025 Pete Willard.
+--
